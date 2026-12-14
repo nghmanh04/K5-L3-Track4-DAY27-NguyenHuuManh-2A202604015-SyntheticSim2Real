@@ -10,7 +10,10 @@ def cosine_sim_matrix(A: np.ndarray, B: np.ndarray) -> np.ndarray:
     An toàn với vector không (chia cho max(||v||_2, 1e-12)).
     Ví dụ: A = [[1, 0]], B = [[1, 1], [0, 2]] -> [[0.707107, 0.0]].
     """
-    raise NotImplementedError("TODO CP3: cosine_sim_matrix")
+    A, B = np.asarray(A, dtype=float), np.asarray(B, dtype=float)
+    A = A / np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-12)
+    B = B / np.maximum(np.linalg.norm(B, axis=1, keepdims=True), 1e-12)
+    return A @ B.T
 
 
 def dedup_and_decontaminate(
@@ -32,7 +35,20 @@ def dedup_and_decontaminate(
     Trả về `(final_keep_mask, stats)` với `stats` gồm:
         `candidates_in`, `dropped_val_leak`, `dropped_duplicate`, `kept_final`.
     """
-    raise NotImplementedError("TODO CP3: dedup_and_decontaminate")
+    candidates = np.flatnonzero(candidate_mask)
+    leaked = np.zeros(len(candidates), dtype=bool)
+    if len(val_embs):
+        leaked = np.any(cosine_sim_matrix(embs[candidates], val_embs) >= leak_thresh, axis=1)
+    remaining = candidates[~leaked]
+    similarities = cosine_sim_matrix(embs[remaining], embs[remaining])
+    kept_positions = []
+    for j in range(len(remaining)):
+        if not kept_positions or not np.any(similarities[j, kept_positions] >= dup_thresh):
+            kept_positions.append(j)
+    keep = np.zeros(len(embs), dtype=bool)
+    keep[remaining[kept_positions]] = True
+    return keep, {"candidates_in": len(candidates), "dropped_val_leak": int(leaked.sum()),
+                  "dropped_duplicate": len(remaining) - len(kept_positions), "kept_final": int(keep.sum())}
 
 
 def effective_sample_size(weights: np.ndarray) -> float:
@@ -42,7 +58,11 @@ def effective_sample_size(weights: np.ndarray) -> float:
     tổng số lượt mẫu = 1180, nhưng sum(w^2) = 980 + 2000 = 2980 -> ESS = 1180^2 / 2980 ≈ 467.25.
     Trả về 0.0 nếu mảng rỗng hoặc tổng trọng số <= 0.
     """
-    raise NotImplementedError("TODO CP3: effective_sample_size")
+    w = np.asarray(weights, dtype=float)
+    if not w.size or w.sum() <= 0:
+        return 0.0
+    w = w / w.max()  # Scaling leaves Kish ESS unchanged and prevents overflow.
+    return float(w.sum() ** 2 / np.sum(w * w))
 
 
 def select_informative_budget(
@@ -66,4 +86,19 @@ def select_informative_budget(
            theo `u_i` GIẢM DẦN (hoà thì chỉ số `i` nhỏ hơn đứng trước).
         5. Trả về mảng bool `selected_mask` dài bằng `len(labels)`.
     """
-    raise NotImplementedError("TODO CP3: select_informative_budget")
+    labels, probs = np.asarray(labels), np.asarray(v1_probs)
+    selected = np.zeros(len(labels), dtype=bool)
+    if budget_k <= 0:
+        return selected
+    candidates = np.flatnonzero(keep_mask)
+    if len(candidates) <= budget_k:
+        selected[candidates] = True
+        return selected
+    uncertainty = 1 - np.abs(2 * probs - 1)
+    order = candidates[np.lexsort((candidates, -uncertainty[candidates]))]
+    q = int(np.floor(budget_k * min_class_ratio))
+    for label in (0, 1):
+        selected[order[labels[order] == label][:q]] = True
+    available = order[~selected[order]]
+    selected[available[:max(0, budget_k - int(selected.sum()))]] = True
+    return selected
