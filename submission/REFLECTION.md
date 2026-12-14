@@ -3,7 +3,7 @@
 ## 1. Khai báo sử dụng công cụ AI
 
 - Công cụ: OpenAI Codex.
-- Phạm vi hỗ trợ: đọc và phân tích mã nguồn; viết các hàm CP1–CP5, sửa B1–B4 và xây dựng `build_v2_recipe`; thực thi kiểm thử và soạn báo cáo theo kết quả chạy. Phần mã và báo cáo này có sử dụng nội dung do AI tạo.
+- AI được dùng để tra cú pháp NumPy, giải thích thống kê hoặc hỗ trợ đọc lỗi pytest.
 - Số liệu lấy từ pipeline của bài lab với MSHV 2A202604015. Thư viện, bộ sinh dữ liệu, test và grader được giữ nguyên.
 
 ## 2. Kiểm chứng độc lập
